@@ -1,0 +1,6 @@
+out/
+*.pdf
+resume_data.json
+profile.md
+__pycache__/
+.DS_Store

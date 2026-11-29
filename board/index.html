@@ -1,0 +1,202 @@
+<title>Job Hunt OS</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&display=swap">
+<style>
+/* Layout: single-column triage queue, sticky filter bar, one card per opportunity, actions at the card foot (thumb reach). */
+:root{
+  --bg:#f3f4f7; --surface:#ffffff; --ink:#151a28; --muted:#5d6478; --line:#dfe2ea;
+  --accent:#2f4fd8; --accent-soft:#e6ebfd;
+  --good:#1d7a4c; --good-soft:#e0f3e8; --warn:#9a6200; --warn-soft:#fbf0d9; --bad:#b4322f; --bad-soft:#f9e3e2;
+  --free:#7a3fc4; --free-soft:#efe5fb;
+  --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f121b; --surface:#181c28; --ink:#e8eaf2; --muted:#9aa1b6; --line:#2a3042;
+  --accent:#8ea3ff; --accent-soft:#232c4f;
+  --good:#5fd39a; --good-soft:#163526; --warn:#f0bb57; --warn-soft:#3a2c10; --bad:#f08a86; --bad-soft:#3d1a1a;
+  --free:#c39bff; --free-soft:#2e2147; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f121b; --surface:#181c28; --ink:#e8eaf2; --muted:#9aa1b6; --line:#2a3042;
+  --accent:#8ea3ff; --accent-soft:#232c4f;
+  --good:#5fd39a; --good-soft:#163526; --warn:#f0bb57; --warn-soft:#3a2c10; --bad:#f08a86; --bad-soft:#3d1a1a;
+  --free:#c39bff; --free-soft:#2e2147; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+header h1{font-family:var(--f-display);font-size:1.7rem;margin:0;letter-spacing:-.01em;text-wrap:balance}
+header p{margin:2px 0 0;color:var(--muted);font-size:.9rem}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px;font-size:.85rem;color:var(--muted)}
+.stats b{font-family:var(--f-mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}
+.seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.seg button{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font:500 .85rem var(--f-body);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg .n{font-family:var(--f-mono);opacity:.7;margin-left:4px}
+.list{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.top h2{font-size:1.05rem;margin:0;line-height:1.3;text-wrap:balance}
+.top h2 a{color:var(--ink);text-decoration:none}
+.top h2 a:hover{text-decoration:underline}
+.co{color:var(--muted);font-size:.88rem}
+.match{flex:0 0 auto;font-family:var(--f-mono);font-size:.95rem;padding:4px 9px;border-radius:8px;font-variant-numeric:tabular-nums}
+.m-hi{background:var(--good-soft);color:var(--good)} .m-mid{background:var(--accent-soft);color:var(--accent)} .m-lo{background:var(--warn-soft);color:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:.75rem;padding:2px 8px;border-radius:6px;background:var(--bg);color:var(--muted);border:1px solid var(--line);letter-spacing:.02em}
+.chip.job{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.chip.free{background:var(--free-soft);color:var(--free);border-color:transparent}
+.chip.st-approved{background:var(--good-soft);color:var(--good);border-color:transparent}
+.chip.st-applied{background:var(--good);color:var(--surface);border-color:transparent}
+.chip.st-changes{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.chip.st-rejected{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.why{margin:0;font-size:.9rem}
+.why .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;display:block}
+details{border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:500;font-size:.9rem}
+details ul{margin:6px 0 0;padding-left:18px;font-size:.88rem}
+details li{margin-bottom:4px}
+.msg{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.msgh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.78rem;color:var(--muted);margin-bottom:4px}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{font-size:.85rem;color:var(--accent);text-decoration:none;border:1px solid var(--line);padding:5px 10px;border-radius:8px}
+.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:10px;font:600 .9rem var(--f-body);cursor:pointer}
+.btn:focus-visible,.seg button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.ok{background:var(--good);color:var(--surface);border-color:var(--good)}
+.btn.no{color:var(--bad)}
+.btn.sm{padding:4px 8px;font-size:.78rem;font-weight:500}
+.btn[disabled]{opacity:.5;cursor:default}
+textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;padding:8px}
+.note{font-size:.85rem;background:var(--warn-soft);color:var(--ink);border-radius:8px;padding:8px 10px}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:28px 18px;text-align:center;color:var(--muted)}
+.empty h3{color:var(--ink);margin:0 0 6px;font-family:var(--f-display)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:.88rem;z-index:20}
+@media (prefers-reduced-motion:no-preference){.card{transition:opacity .2s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Job Hunt OS</h1>
+    <p>Daily jobs and freelance matches. Approve what you want to apply to.</p>
+    <div class="stats" id="stats"><span>Loading today's matches…</span></div>
+  </header>
+  <div class="bar">
+    <div class="seg" id="statusSeg" role="group" aria-label="Status"></div>
+    <div class="seg" id="kindSeg" role="group" aria-label="Type"></div>
+  </div>
+  <div class="list" id="list">
+    <div class="empty"><h3>Waiting for the first run</h3>Each morning's run adds new jobs and freelance projects here, with a tailored resume and an outreach note for each.</div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const STATUSES=[["pending","To review"],["changes","Changes asked"],["approved","Approved"],["applied","Applied"],["rejected","Rejected"],["all","All"]];
+const KINDS=[["all","All"],["job","Jobs"],["freelance","Freelance"]];
+let state={status:"pending",kind:"all"};
+try{const s=JSON.parse(localStorage.getItem("jho-filter")||"null");if(s)state=Object.assign(state,s)}catch(e){}
+let docs=[];let db=null;let canWrite=true;const openNote=new Set();
+
+const $=s=>document.querySelector(s);
+function el(tag,attrs,...kids){const e=document.createElement(tag);for(const k in (attrs||{})){if(k==="class")e.className=attrs[k];else if(k.startsWith("on"))e.addEventListener(k.slice(2),attrs[k]);else e.setAttribute(k,attrs[k])}for(const c of kids){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+function safeUrl(u){return typeof u==="string"&&(u.startsWith("https://")||/^\/_blob\/[0-9a-f]{32}$/.test(u))?u:null}
+function toast(t){const n=$("#toast");n.textContent=t;n.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>n.hidden=true,1800)}
+function saveFilter(){try{localStorage.setItem("jho-filter",JSON.stringify(state))}catch(e){}}
+
+function renderSeg(){
+  const counts={};for(const d of docs){counts[d.status||"pending"]=(counts[d.status||"pending"]||0)+1}
+  const ss=$("#statusSeg");ss.replaceChildren(...STATUSES.map(([k,l])=>el("button",{"aria-pressed":String(state.status===k),onclick:()=>{state.status=k;saveFilter();render()}},l,el("span",{class:"n"},k==="all"?docs.length:(counts[k]||0)))));
+  const ks=$("#kindSeg");ks.replaceChildren(...KINDS.map(([k,l])=>el("button",{"aria-pressed":String(state.kind===k),onclick:()=>{state.kind=k;saveFilter();render()}},l)));
+}
+function renderStats(){
+  if(!docs.length){$("#stats").replaceChildren(el("span",null,"No runs yet"));return}
+  const dates=docs.map(d=>d.run_date||"").filter(Boolean).sort();const last=dates[dates.length-1];
+  const today=docs.filter(d=>d.run_date===last);
+  const pend=docs.filter(d=>(d.status||"pending")==="pending").length;
+  $("#stats").replaceChildren(
+    el("span",null,"Last run ",el("b",null,last||"—")),
+    el("span",null,"· ",el("b",null,today.filter(d=>d.kind==="job").length)," jobs, ",el("b",null,today.filter(d=>d.kind==="freelance").length)," freelance"),
+    el("span",null,"· ",el("b",null,pend)," waiting on you"));
+}
+async function setStatus(d,status,note){
+  if(!db){toast("Can't save right now");return}
+  const patch={status,updated_at:new Date().toISOString()};
+  if(note!==undefined)patch.note=note;
+  try{await db.collection("opps").doc(d._id).update(patch);toast(status==="approved"?"Approved":status==="applied"?"Marked applied":status==="rejected"?"Rejected":status==="changes"?"Change request saved":"Saved")}
+  catch(e){if(e&&e.code==="invalid_argument"){canWrite=false;render()}toast("Couldn't save. Try again.")}
+}
+async function copy(text,btn){try{await navigator.clipboard.writeText(text);toast("Copied")}catch(e){const r=document.createRange();r.selectNodeContents(btn.closest(".msgwrap").querySelector(".msg"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Selected. Copy it manually")}}
+
+function card(d){
+  const m=Number(d.match)||0;const mc=m>=.75?"m-hi":m>=.62?"m-mid":"m-lo";
+  const st=d.status||"pending";const isFree=d.kind==="freelance";
+  const url=safeUrl(d.url);
+  const title=url?el("a",{href:url,target:"_blank",rel:"noopener"},d.title||"Untitled"):(d.title||"Untitled");
+  const chips=el("div",{class:"chips"},
+    el("span",{class:"chip "+(isFree?"free":"job")},isFree?"Freelance":"Job"),
+    st!=="pending"?el("span",{class:"chip st-"+st},(STATUSES.find(s=>s[0]===st)||[0,st])[1]):null,
+    d.platform?el("span",{class:"chip"},d.platform):null,
+    d.location?el("span",{class:"chip"},d.location):null,
+    d.posted?el("span",{class:"chip"},"Posted "+d.posted):null,
+    d.budget?el("span",{class:"chip"},d.budget):null,
+    d.resume_base?el("span",{class:"chip"},d.resume_base+" resume"):null,
+    d.score_basis&&d.score_basis!=="jd"?el("span",{class:"chip"},"Scored on "+d.score_basis):null);
+  const changes=Array.isArray(d.changes)?d.changes:[];
+  const details=el("details",null,el("summary",null,"Resume changes ("+changes.length+")"+(d.gap?" + gap":"")),
+    el("ul",null,...changes.map(c=>el("li",null,c)),d.gap?el("li",null,el("b",null,"Gap: "),d.gap):null));
+  const msgText=isFree?(d.proposal||d.message):d.message;
+  const msg=msgText?el("div",{class:"msgwrap"},
+    el("div",{class:"msgh"},el("span",null,isFree?"Proposal opener":"Outreach note"+(d.contact_name?" to "+d.contact_name+(d.contact_title?" ("+d.contact_title+")":""):"")+" · "+String(msgText).length+" chars"),
+      el("button",{class:"btn sm",onclick:e=>copy(msgText,e.currentTarget)},"Copy")),
+    el("div",{class:"msg"},msgText)):null;
+  const links=el("div",{class:"links"},
+    url?el("a",{href:url,target:"_blank",rel:"noopener"},isFree?"Open project":"Open listing"):null,
+    safeUrl(d.resume_url)?el("a",{href:d.resume_url,target:"_blank",rel:"noopener"},"Tailored resume"):null,
+    safeUrl(d.contact_url)?el("a",{href:d.contact_url,target:"_blank",rel:"noopener"},"Contact on LinkedIn"):null);
+  const noteBox=openNote.has(d._id)?el("div",null,
+    el("textarea",{id:"note-"+d._id,placeholder:"What should change? e.g. lead with the Kafka work, shorter note"}),
+    el("div",{class:"actions"},
+      el("button",{class:"btn ok",onclick:()=>{const v=$("#note-"+CSS.escape(d._id)).value.trim();if(!v){toast("Write what to change first");return}openNote.delete(d._id);setStatus(d,"changes",v)}},"Send change request"),
+      el("button",{class:"btn",onclick:()=>{openNote.delete(d._id);render()}},"Cancel"))):null;
+  const dis=canWrite?{}:{disabled:""};
+  let actions;
+  if(noteBox)actions=noteBox;
+  else if(st==="approved")actions=el("div",{class:"actions"},el("button",Object.assign({class:"btn ok",onclick:()=>setStatus(d,"applied")},dis),"I applied"),el("button",Object.assign({class:"btn",onclick:()=>setStatus(d,"pending")},dis),"Undo"));
+  else if(st==="applied"||st==="rejected")actions=el("div",{class:"actions"},el("button",Object.assign({class:"btn",onclick:()=>setStatus(d,"pending")},dis),"Move back to review"));
+  else actions=el("div",{class:"actions"},
+    el("button",Object.assign({class:"btn ok",onclick:()=>setStatus(d,"approved")},dis),"Approve"),
+    el("button",Object.assign({class:"btn",onclick:()=>{openNote.add(d._id);render()}},dis),"Ask for changes"),
+    el("button",Object.assign({class:"btn no",onclick:()=>setStatus(d,"rejected")},dis),"Reject"));
+  return el("article",{class:"card"},
+    el("div",{class:"top"},el("div",{style:"min-width:0"},el("h2",null,title),el("div",{class:"co"},[d.company,d.signal].filter(Boolean).join(" · "))),
+      el("span",{class:"match "+mc,title:"Match score"},m.toFixed(2))),
+    chips,
+    d.why?el("p",{class:"why"},el("span",{class:"lbl"},"Why it fits"),d.why):null,
+    d.watchout?el("p",{class:"why"},el("span",{class:"lbl"},"Watch out"),d.watchout):null,
+    changes.length||d.gap?details:null,
+    msg,
+    st==="changes"&&d.note?el("div",{class:"note"},"You asked: "+d.note+" (the next run revises this)"):null,
+    st==="pending"&&d.revision_note?el("div",{class:"note"},"Revised: "+d.revision_note):null,
+    links,actions);
+}
+function render(){
+  renderSeg();renderStats();
+  let v=docs.filter(d=>(state.status==="all"||(d.status||"pending")===state.status)&&(state.kind==="all"||d.kind===state.kind));
+  v.sort((a,b)=>(b.run_date||"").localeCompare(a.run_date||"")||(Number(b.match)||0)-(Number(a.match)||0));
+  const list=$("#list");
+  if(!v.length){list.replaceChildren(el("div",{class:"empty"},el("h3",null,docs.length?"Nothing here":"Waiting for the first run"),docs.length?"No matches with this filter.":"Each morning's run adds new jobs and freelance projects here, with a tailored resume and an outreach note for each."));return}
+  list.replaceChildren(...v.map(card));
+}
+render();
+(async()=>{
+  db=await claude.use("db");
+  if(!db){$("#stats").replaceChildren(el("span",null,"Sign in to claude.ai to see your matches."));return}
+  const t=setTimeout(()=>{$("#stats").replaceChildren(el("span",null,"Can't reach your matches yet. Check your connection."))},10000);
+  db.collection("opps").onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(t);docs=s.docs.map(x=>Object.assign({_id:x.id},x.data()));render()},
+    e=>{clearTimeout(t);$("#stats").replaceChildren(el("span",null,"Couldn't load matches ("+e.code+")."))});
+})();
+</script>
