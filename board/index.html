@@ -36,6 +36,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:.9rem}
 .seg button{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font:500 .85rem var(--f-body);cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .seg .n{font-family:var(--f-mono);opacity:.7;margin-left:4px}
+.seg .seglbl{flex:0 0 auto;align-self:center;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-right:2px}
 .list{display:flex;flex-direction:column;gap:14px;margin-top:14px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
@@ -62,7 +63,10 @@ details li{margin-bottom:4px}
 .msg{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .msgh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.78rem;color:var(--muted);margin-bottom:4px}
 .links{display:flex;flex-wrap:wrap;gap:8px}
-.links a{font-size:.85rem;color:var(--accent);text-decoration:none;border:1px solid var(--line);padding:5px 10px;border-radius:8px}
+.links a,.links .dl{font-size:.85rem;color:var(--accent);text-decoration:none;border:1px solid var(--line);padding:5px 10px;border-radius:8px;background:transparent;font-family:inherit;cursor:pointer}
+.links .dl{background:var(--accent-soft);border-color:transparent;font-weight:600}
+.links .dl[disabled]{opacity:.6;cursor:default}
+.links .dl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:10px;font:600 .9rem var(--f-body);cursor:pointer}
 .btn:focus-visible,.seg button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -87,6 +91,8 @@ textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:8
   <div class="bar">
     <div class="seg" id="statusSeg" role="group" aria-label="Status"></div>
     <div class="seg" id="kindSeg" role="group" aria-label="Type"></div>
+    <div class="seg" id="timeSeg" role="group" aria-label="Posted within"></div>
+    <div class="seg" id="sortSeg" role="group" aria-label="Sort"></div>
   </div>
   <div class="list" id="list">
     <div class="empty"><h3>Waiting for the first run</h3>Each morning's run adds new jobs and freelance projects here, with a tailored resume and an outreach note for each.</div>
@@ -97,7 +103,12 @@ textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:8
 <script>
 const STATUSES=[["pending","To review"],["changes","Changes asked"],["approved","Approved"],["applied","Applied"],["rejected","Rejected"],["all","All"]];
 const KINDS=[["all","All"],["job","Jobs"],["freelance","Freelance"]];
-let state={status:"pending",kind:"all"};
+const TIMES=[["all","Any time",Infinity],["1h","1 hr",1],["3h","3 hrs",3],["8h","8 hrs",8],["10h","10 hrs",10],["20h","20 hrs",20],["24h","24 hrs",24],["older","Older",-1]];
+const SORTS=[["latest","Latest"],["oldest","Oldest"],["match","Best match"]];
+function postedMs(d){const t=Date.parse(d.posted_at||"");return isNaN(t)?null:t}
+function ageHours(d){const t=postedMs(d);return t==null?null:(Date.now()-t)/36e5}
+function inTime(d,key){const w=TIMES.find(x=>x[0]===key);if(!w||w[2]===Infinity)return true;const h=ageHours(d);if(w[2]===-1)return h==null||h>24;return h!=null&&h<=w[2]}
+let state={status:"pending",kind:"all",time:"all",sort:"latest"};
 try{const s=JSON.parse(localStorage.getItem("jho-filter")||"null");if(s)state=Object.assign(state,s)}catch(e){}
 let docs=[];let db=null;let canWrite=true;const openNote=new Set();
 
@@ -111,6 +122,9 @@ function renderSeg(){
   const counts={};for(const d of docs){counts[d.status||"pending"]=(counts[d.status||"pending"]||0)+1}
   const ss=$("#statusSeg");ss.replaceChildren(...STATUSES.map(([k,l])=>el("button",{"aria-pressed":String(state.status===k),onclick:()=>{state.status=k;saveFilter();render()}},l,el("span",{class:"n"},k==="all"?docs.length:(counts[k]||0)))));
   const ks=$("#kindSeg");ks.replaceChildren(...KINDS.map(([k,l])=>el("button",{"aria-pressed":String(state.kind===k),onclick:()=>{state.kind=k;saveFilter();render()}},l)));
+  const base=docs.filter(d=>(state.status==="all"||(d.status||"pending")===state.status)&&(state.kind==="all"||d.kind===state.kind));
+  const ts=$("#timeSeg");ts.replaceChildren(el("span",{class:"seglbl"},"Posted within"),...TIMES.map(([k,l])=>el("button",{"aria-pressed":String(state.time===k),onclick:()=>{state.time=k;saveFilter();render()}},l,el("span",{class:"n"},base.filter(d=>inTime(d,k)).length))));
+  const ss2=$("#sortSeg");ss2.replaceChildren(el("span",{class:"seglbl"},"Sort"),...SORTS.map(([k,l])=>el("button",{"aria-pressed":String((state.sort||"latest")===k),onclick:()=>{state.sort=k;saveFilter();render()}},l)));
 }
 function renderStats(){
   if(!docs.length){$("#stats").replaceChildren(el("span",null,"No runs yet"));return}
@@ -131,6 +145,26 @@ async function setStatus(d,status,note){
 }
 async function copy(text,btn){try{await navigator.clipboard.writeText(text);toast("Copied")}catch(e){const r=document.createRange();r.selectNodeContents(btn.closest(".msgwrap").querySelector(".msg"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Selected. Copy it manually")}}
 
+let dlNs;const dlReady=(async()=>{try{dlNs=await claude.use("downloads")}catch(e){dlNs=null}})();
+function resumeName(d){const s=x=>String(x||"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,60);return ["Resume",s(d.company),s(d.title)].filter(Boolean).join("_")+".pdf"}
+function fallbackDownload(url,name){const a=document.createElement("a");a.href=url;a.download=name;a.rel="noopener";document.body.append(a);a.click();a.remove()}
+async function downloadResume(d,btn){
+  const url=safeUrl(d.resume_url);if(!url)return;const name=resumeName(d);
+  btn.disabled=true;const label=btn.textContent;btn.textContent="Preparing…";
+  try{
+    await dlReady;
+    if(!dlNs){fallbackDownload(url,name);return}
+    const r=await fetch(url);if(!r.ok)throw {code:"fetch"};
+    const blob=await r.blob();
+    await dlNs.save({filename:name,data:blob});toast("Resume downloaded");
+  }catch(e){
+    const c=e&&e.code;
+    if(c==="declined")toast("Download cancelled");
+    else if(c==="rate_limited")toast("Another download is open. Try again in a moment");
+    else if(c==="host_unavailable")toast("Open the board in a browser to download");
+    else{fallbackDownload(url,name)}
+  }finally{btn.disabled=false;btn.textContent=label}
+}
 function card(d){
   const m=Number(d.match)||0;const mc=m>=.75?"m-hi":m>=.62?"m-mid":"m-lo";
   const st=d.status||"pending";const isFree=d.kind==="freelance";
@@ -155,7 +189,7 @@ function card(d){
     el("div",{class:"msg"},msgText)):null;
   const links=el("div",{class:"links"},
     url?el("a",{href:url,target:"_blank",rel:"noopener"},isFree?"Open project":"Open listing"):null,
-    safeUrl(d.resume_url)?el("a",{href:d.resume_url,target:"_blank",rel:"noopener"},"Tailored resume"):null,
+    safeUrl(d.resume_url)?el("button",{class:"dl",type:"button",onclick:e=>downloadResume(d,e.currentTarget)},"Download resume"):null,
     safeUrl(d.contact_url)?el("a",{href:d.contact_url,target:"_blank",rel:"noopener"},"Contact on LinkedIn"):null);
   const noteBox=openNote.has(d._id)?el("div",null,
     el("textarea",{id:"note-"+d._id,placeholder:"What should change? e.g. lead with the Kafka work, shorter note"}),
@@ -185,8 +219,11 @@ function card(d){
 }
 function render(){
   renderSeg();renderStats();
-  let v=docs.filter(d=>(state.status==="all"||(d.status||"pending")===state.status)&&(state.kind==="all"||d.kind===state.kind));
-  v.sort((a,b)=>(b.run_date||"").localeCompare(a.run_date||"")||(Number(b.match)||0)-(Number(a.match)||0));
+  let v=docs.filter(d=>(state.status==="all"||(d.status||"pending")===state.status)&&(state.kind==="all"||d.kind===state.kind)&&inTime(d,state.time||"all"));
+  const byMatch=(a,b)=>(Number(b.match)||0)-(Number(a.match)||0);
+  const srt=state.sort||"latest";
+  if(srt==="match")v.sort((a,b)=>byMatch(a,b)||(postedMs(b)||0)-(postedMs(a)||0));
+  else v.sort((a,b)=>{const ta=postedMs(a),tb=postedMs(b);if(ta==null&&tb==null)return byMatch(a,b);if(ta==null)return 1;if(tb==null)return -1;return (srt==="latest"?tb-ta:ta-tb)||byMatch(a,b)});
   const list=$("#list");
   if(!v.length){list.replaceChildren(el("div",{class:"empty"},el("h3",null,docs.length?"Nothing here":"Waiting for the first run"),docs.length?"No matches with this filter.":"Each morning's run adds new jobs and freelance projects here, with a tailored resume and an outreach note for each."));return}
   list.replaceChildren(...v.map(card));

@@ -69,6 +69,8 @@ Then build the PDF:
 python3 scripts/resume_gen.py <resume_data.json> <tailoring.json> out/
 node scripts/resume_pdf.js out/        # Playwright Chromium is pre-installed; aim for 1 page
 ```
+On a Mac without Playwright, render with WebKit instead (no downloads needed):
+`swiftc -O scripts/html2pdf.swift -o /tmp/html2pdf && /tmp/html2pdf out/`.
 (see the docstring in `scripts/resume_gen.py` for the spec format). File names: `<Name>_<Company>_<Role>.pdf`.
 Upload all PDFs in one call: `Artifact action:"publish" url:<BOARD_URL> asset:true file_paths:[...]`.
 Store each returned url verbatim (`/_blob/<id>`) as `resume_url`, and the id as `resume_asset_id`.
@@ -86,12 +88,17 @@ No flattery or emoji. Every personal detail must trace to a fetched fact. Never 
 One `ArtifactData batch` (≤50 writes; split if needed) of `set` into `opps`, with
 `doc_id = <YYYYMMDD>-<kind>-<slug>` (letters, digits, hyphens, ≤60 chars). Fields:
 ```
-kind ("job"|"freelance"), title, company, signal, location, platform, url (https), posted,
+kind ("job"|"freelance"), title, company, signal, location, platform, url (https), posted, posted_at,
 match (0–1, 2 decimals), score_basis ("jd"|"snippet"|"title"), why, watchout,
 changes [3 short lines], gap, resume_base, resume_url, resume_asset_id,
 message (jobs) | proposal (freelance), budget, contact_name, contact_title, contact_url,
 status "pending", note "", run_date (YYYY-MM-DD in TIMEZONE), created_at (ISO)
 ```
+`posted` is a readable string ("28 Nov 2026, 12:06 AM IST"); `posted_at` is the same moment as ISO UTC (omit if
+unknown). The board's "Posted within" filter and Latest/Oldest sort read `posted_at`. ATS pages often hide dates,
+but their public feeds carry them: Lever `api.lever.co/v0/postings/<co>/<id>` (`createdAt`), Ashby
+`api.ashbyhq.com/posting-api/job-board/<co>` (`publishedAt`), Greenhouse
+`boards-api.greenhouse.io/v1/boards/<board>/jobs/<id>` (`first_published`).
 
 ## Step 6: Summary
 
