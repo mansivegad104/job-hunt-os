@@ -7,6 +7,7 @@ Then:  node scripts/resume_pdf.js <out_dir>      # renders every .html to an A4 
 resume_data.json  (kept on the user's private board, never in this repo):
 {
   "name": "...", "phone": "...", "links": "linkedin.com/in/... · github.com/...",
+  "link_items": [{"label": "LinkedIn", "url": "https://linkedin.com/in/..."}],   # optional: clickable labels
   "bases": {
     "<BaseName e.g. UI>": {
       "email": "...",
@@ -36,9 +37,17 @@ def ul(items):
 
 CSS = """@page{size:A4;margin:13mm 14mm}
 body{font-family:Helvetica,Arial,sans-serif;font-size:9.6pt;line-height:1.32;color:#111;margin:0}
-h1{font-size:18pt;margin:0;letter-spacing:.3px}.contact{font-size:9pt;color:#333;margin:2px 0 6px}
+h1{font-size:18pt;margin:0;letter-spacing:.3px}.contact{font-size:9pt;color:#333;margin:2px 0 6px}.contact a{color:#1a4fb4;text-decoration:underline}
 .summary{margin:4px 0 2px}h2{font-size:10.5pt;text-transform:uppercase;letter-spacing:.8px;border-bottom:1px solid #444;margin:9px 0 4px;padding-bottom:1px}
 .row{display:flex;justify-content:space-between}.sub{color:#333}ul{margin:2px 0 4px 16px;padding:0}li{margin:0 0 1.5px}.job{margin-bottom:3px}.sk{margin:0}"""
+
+def links_html(data):
+    """Contact links. Prefer data["link_items"] = [{"label": "LinkedIn", "url": "https://..."}] (clickable
+    labels); fall back to the plain data["links"] string."""
+    items = [x for x in data.get("link_items", []) if str(x.get("url", "")).startswith("https://")]
+    if items:
+        return " · ".join(f'<a href="{html.escape(x["url"], quote=True)}">{html.escape(x["label"])}</a>' for x in items)
+    return html.escape(data.get("links", ""))
 
 def build(data, spec, out_dir):
     base = data["bases"][spec["base"]]
@@ -66,7 +75,7 @@ def build(data, spec, out_dir):
         for x in base.get("education", []))
     ach = ("<h2>Achievements &amp; Publications</h2>" + ul(base["achievements"])) if base.get("achievements") else ""
     doc = (f'<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>'
-           f'<h1>{e(data["name"])}</h1><div class="contact">{e(data["phone"])} · {e(base["email"])} · {e(data["links"])}</div>'
+           f'<h1>{e(data["name"])}</h1><div class="contact">{e(data["phone"])} · {e(base["email"])} · {links_html(data)}</div>'
            + (f'<p class="summary">{e(spec["summary"])}</p>' if spec.get("summary") else "")
            + (skills if spec.get("skills_first") else "") + exp_html + ("" if spec.get("skills_first") else skills)
            + proj + edu + ach + "</body></html>")
